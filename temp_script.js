@@ -10855,10 +10855,13 @@ function levelClear(){
   if(coinPct >= 0.8) stars++;
   if(zombiePct >= 0.8) stars++;
   
-  // Record stars if higher
+  // First-time medals and improved clears pay out once, so mastery stays meaningful.
   const currentStars = state.levelStars[state.levelIndex] || 0;
-  if(stars > currentStars) {
+  const starsEarned = Math.max(0, stars - currentStars);
+  state.levelClearReward = starsEarned * 10;
+  if(starsEarned > 0) {
     state.levelStars[state.levelIndex] = stars;
+    state.coinsCollected = (state.coinsCollected || 0) + state.levelClearReward;
   }
   
   state.unlockedLevels = Math.min(MAX_LEVELS, Math.max(state.unlockedLevels || 1, state.levelIndex + 2));
@@ -20377,6 +20380,9 @@ function drawLevelClear(){
   ctx.font='14px sans-serif';
   ctx.fillStyle='#cbd5e1';
   ctx.fillText(`მონეტები: ${state.coinsCollectedInLevel}/${state.totalCoinsInLevel} · ზომბები: ${state.zombiesKilledInLevel}/${state.totalZombiesInLevel}`, W/2, H/2 + 95);
+  ctx.fillStyle='#e9dfc6';
+  ctx.font='bold 16px sans-serif';
+  ctx.fillText(state.levelClearReward ? `MASTERY BONUS  +${state.levelClearReward} COINS` : 'BEST MEDAL ALREADY EARNED', W/2, H/2 + 128);
 }
 
 function drawWin(){

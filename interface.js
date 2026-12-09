@@ -1,4 +1,5 @@
 /* Canvas interfaces share their geometry with click handling. */
+const WORKSHOP_FONT = "'Noto Sans Georgian', 'BPG Glaho', 'Sylfaen', 'DejaVu Sans', sans-serif";
 const WorkshopUI = {
   ink: "#28382e",
   paper: "#e9dfc6",
@@ -8,7 +9,7 @@ const WorkshopUI = {
     return x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
   },
   text(text, x, y, size = 14, color = this.ink, align = "left") {
-    ctx.font = `${size >= 20 ? "bold " : ""}${size}px sans-serif`;
+    ctx.font = `${size >= 20 ? "bold " : ""}${size}px ${WORKSHOP_FONT}`;
     ctx.fillStyle = color;
     ctx.textAlign = align;
     ctx.fillText(text, x, y);
@@ -49,7 +50,7 @@ const WorkshopUI = {
   },
   wrap(text, x, y, width, size = 13, color = this.muted, maxLines = 2) {
     text=GameGeorgian.translate(text);
-    ctx.font = `${size}px sans-serif`;
+    ctx.font = `${size}px ${WORKSHOP_FONT}`;
     ctx.fillStyle = color;
     ctx.textAlign = "left";
     let line = "",
@@ -236,8 +237,9 @@ function drawWorkshopShop() {
     l = shopLayout();
   u.background();
   u.button(u.back(), "← უკან");
-  u.text("THE WORKSHOP", 184, 57, 28, "#eee4cd");
-  u.text("Equipment for the next journey.", 184, 83, 13, "#afb7a4");
+  u.text("THE WORKSHOP", 184, 54, 27, "#eee4cd");
+  u.text("A field kit for the road ahead.", 184, 81, 13, "#afb7a4");
+  u.text(`${shopItems().length} PIECES · PREVIEW BEFORE YOU BUY`, 638, 137, 11, "#d4c6a4");
   u.text(
     `${state.coinsCollected || 0} COINS`,
     1136,
@@ -265,7 +267,7 @@ function drawWorkshopShop() {
   u.text(
     "Collect coins. Exchange them for shop tokens.",
     1136,
-    139,
+    101,
     12,
     "#afb7a4",
     "right",
@@ -392,97 +394,130 @@ function handleWorkshopShop(x, y) {
 }
 
 function dirtLevelBlock(i) {
-  return {
-    x: 176 + (i % 5) * 180,
-    y: 140 + Math.floor(i / 5) * 91,
-    w: 128,
-    h: 76,
-  };
+  const row = Math.floor(i / 5);
+  const column = row % 2 === 0 ? i % 5 : 4 - (i % 5);
+  return { x: 62 + column * 216, y: 145 + row * 94, w: 198, h: 80 };
 }
+
+function levelMapSilhouette(index, x, y, theme = "") {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = "#677c51";
+  if (/cosmos|cosmic|space|void|alien/i.test(theme) || index === 20) {
+    ctx.beginPath();
+    ctx.arc(25, 24, 17, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#a96e56";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(25, 24, 25, 8, -0.35, 0, Math.PI * 2);
+    ctx.stroke();
+  } else if (/volcano|infernal|ridge|mountain/i.test(theme)) {
+    ctx.beginPath();
+    ctx.moveTo(1, 47);
+    ctx.lineTo(17, 14);
+    ctx.lineTo(25, 27);
+    ctx.lineTo(35, 5);
+    ctx.lineTo(51, 47);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#a96e56";
+    ctx.fillRect(31, 11, 8, 4);
+  } else if (/city|roof|skyscraper|urban/i.test(theme)) {
+    [13, 26, 39].forEach((left, i) => {
+      ctx.fillStyle = i === 1 ? "#a96e56" : "#677c51";
+      ctx.fillRect(left, 13 + i % 2 * 7, 9, 34 - i % 2 * 7);
+      ctx.fillStyle = "#e9dfc6";
+      ctx.fillRect(left + 3, 21, 2, 3);
+      ctx.fillRect(left + 3, 29, 2, 3);
+    });
+  } else if (/frozen|ice|tundra|snow/i.test(theme)) {
+    ctx.beginPath();
+    ctx.moveTo(3, 46);
+    ctx.lineTo(22, 8);
+    ctx.lineTo(31, 26);
+    ctx.lineTo(39, 15);
+    ctx.lineTo(53, 46);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#e9dfc6";
+    ctx.beginPath();
+    ctx.moveTo(17, 18);
+    ctx.lineTo(22, 8);
+    ctx.lineTo(27, 19);
+    ctx.closePath();
+    ctx.fill();
+  } else {
+    ctx.fillRect(5, 31, 46, 15);
+    ctx.fillRect(10, 21, 36, 8);
+    ctx.fillStyle = "#a96e56";
+    ctx.fillRect(15, 13, 4, 19);
+    ctx.fillRect(34, 8, 4, 24);
+    ctx.fillRect(8, 17, 18, 4);
+    ctx.fillRect(29, 12, 17, 4);
+  }
+  ctx.restore();
+}
+
 function drawDirtLevelSelect() {
   const u = WorkshopUI;
   ctx.fillStyle = "#b7c8ba";
   ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = "#cbd6c4";
-  for (const [x, y, w] of [
-    [85, 95, 210],
-    [450, 66, 160],
-    [825, 105, 235],
-  ]) {
-    ctx.fillRect(x, y, w, 12);
-    ctx.fillRect(x + 25, y - 12, w - 60, 12);
-  }
-  ctx.fillStyle = "#98ad91";
-  ctx.beginPath();
-  ctx.moveTo(0, H);
-  ctx.lineTo(0, 500);
-  ctx.lineTo(200, 402);
-  ctx.lineTo(420, 492);
-  ctx.lineTo(655, 391);
-  ctx.lineTo(900, 475);
-  ctx.lineTo(1200, 403);
-  ctx.lineTo(1200, H);
-  ctx.fill();
+  ctx.fillStyle = "#e9dfc6";
+  ctx.fillRect(0, 104, W, 2);
   u.button(u.back(), "← უკან");
-  u.text("აირჩიე დონე", W / 2, 60, 28, "#2b4435", "center");
-  u.text(
-    "გაიარე დონე და გახსენი შემდეგი.",
-    W / 2,
-    88,
-    13,
-    "#51674f",
-    "center",
-  );
-  for (let i = 0; i < Math.min(MAX_LEVELS, LEVELS.length); i++) {
-    const b = dirtLevelBlock(i),
-      open = i + 1 <= (state.unlockedLevels || 1),
-      hover = menuPointer.active && u.hit(menuPointer.x, menuPointer.y, b);
-    ctx.fillStyle = "#738365";
-    ctx.fillRect(b.x + 6, b.y + 8, b.w, b.h);
-    ctx.fillStyle = open ? "#795536" : "#687061";
-    ctx.fillRect(b.x, b.y, b.w, b.h);
-    ctx.fillStyle = open ? "#a0784f" : "#828677";
-    ctx.fillRect(b.x + 5, b.y + 12, b.w - 10, 7);
-    const colors = open
-      ? ["#906a43", "#61472f", "#b08b5f"]
-      : ["#757c6c", "#586452", "#8b917f"];
-    for (let k = 0; k < 16; k++) {
-      const px = 8 + ((k * 37 + i * 13) % 110),
-        py = 26 + ((k * 19 + i * 7) % 50);
-      ctx.fillStyle = colors[k % 3];
-      ctx.fillRect(b.x + px, b.y + py, k % 3 === 0 ? 12 : 6, k % 2 ? 5 : 8);
-    }
-    ctx.fillStyle = open ? "#607d3d" : "#78856c";
-    ctx.fillRect(b.x - 2, b.y, b.w + 4, 11);
-    ctx.fillStyle = open ? "#92aa55" : "#a0ac8d";
-    ctx.fillRect(b.x, b.y, b.w, 4);
-    ctx.fillStyle = open ? "#516b33" : "#6e7b60";
-    for (let k = 0; k < 7; k++)
-      ctx.fillRect(b.x + 6 + k * 18, b.y + 9, 12, 5 + (k % 3) * 3);
-    if (hover && open) {
-      ctx.strokeStyle = "#eadbb0";
-      ctx.lineWidth = 3;
-      ctx.strokeRect(b.x - 4, b.y - 4, b.w + 8, b.h + 8);
-    }
-    ctx.textAlign = "center";
-    ctx.font = "bold 34px monospace";
-    ctx.fillStyle = open ? "#3d2c20" : "#505b49";
-    ctx.fillText(String(i + 1), b.x + b.w / 2 + 2, b.y + 60);
-    ctx.fillStyle = open ? "#fff0c6" : "#c5cabb";
-    ctx.fillText(String(i + 1), b.x + b.w / 2, b.y + 58);
+  u.text("კამპანიის რუკა", W / 2, 51, 27, "#263b33", "center");
+  u.text("ერთი გზა. 22 თავგადასავალი. შენი შემდეგი ნაბიჯი.", W / 2, 80, 13, "#263b33", "center");
+  const count = Math.min(MAX_LEVELS, LEVELS.length);
+  ctx.save();
+  ctx.strokeStyle = "#a96e56";
+  ctx.lineWidth = 5;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  for (let i = 0; i < count; i++) {
+    const b = dirtLevelBlock(i);
+    const cx = b.x + b.w / 2;
+    const cy = b.y + b.h / 2;
+    if (!i) ctx.moveTo(cx, cy);
+    else ctx.lineTo(cx, cy);
   }
-  ctx.fillStyle = "#5d763e";
-  ctx.fillRect(0, H - 32, W, 9);
-  ctx.fillStyle = "#6d5037";
-  ctx.fillRect(0, H - 23, W, 23);
-  u.text(
-    "ახალი დონე წინა დონის დასრულების შემდეგ გაიხსნება.",
-    W / 2,
-    H - 57,
-    13,
-    "#344e36",
-    "center",
-  );
+  ctx.stroke();
+  ctx.restore();
+
+  for (let i = 0; i < count; i++) {
+    const b = dirtLevelBlock(i);
+    const open = i + 1 <= (state.unlockedLevels || 1);
+    const hover = menuPointer.active && u.hit(menuPointer.x, menuPointer.y, b);
+    const selected = state.levelIndex === i;
+    const stars = Math.max(0, Math.min(3, (state.levelStars || {})[i] || 0));
+    const currentLevel = LEVELS[i];
+    ctx.fillStyle = "#263b33";
+    ctx.fillRect(b.x + 3, b.y + 5, b.w, b.h);
+    ctx.fillStyle = open ? "#e9dfc6" : "#b7c8ba";
+    ctx.fillRect(b.x, b.y, b.w, b.h);
+    ctx.fillStyle = selected ? "#a96e56" : open ? "#677c51" : "#263b33";
+    ctx.fillRect(b.x, b.y, b.w, 5);
+    if (selected || hover) {
+      ctx.strokeStyle = "#a96e56";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(b.x + 1, b.y + 1, b.w - 2, b.h - 2);
+    }
+    levelMapSilhouette(i, b.x + b.w - 61, b.y + 15, currentLevel.theme || "");
+    ctx.textAlign = "left";
+    ctx.font = "bold 22px monospace";
+    ctx.fillStyle = open ? "#263b33" : "#677c51";
+    ctx.fillText(String(i + 1).padStart(2, "0"), b.x + 12, b.y + 29);
+    u.wrap(currentLevel.name || `Level ${i + 1}`, b.x + 52, b.y + 27, 82, 12, "#263b33", 2);
+    const rating = currentLevel.diffRating || "ADVENTURE";
+    u.text(rating, b.x + 12, b.y + 59, 12, "#677c51");
+    u.text(stars ? "★".repeat(stars) + "☆".repeat(3 - stars) : "☆☆☆", b.x + 12, b.y + 74, 12, "#a96e56");
+    if (!open) {
+      ctx.fillStyle = "#263b33";
+      ctx.fillRect(b.x + b.w - 78, b.y + 6, 70, 18);
+      u.text("LOCKED", b.x + b.w - 43, b.y + 19, 10, "#e9dfc6", "center");
+    }
+  }
+  u.text("ყოველი ვარსკვლავი ახალ აღჭურვილობასთან უფრო ახლოს მიგიყვანს.", W / 2, 638, 12, "#263b33", "center");
 }
 function handleDirtLevelSelect(x, y) {
   const u = WorkshopUI;
