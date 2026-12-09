@@ -513,6 +513,9 @@ const state = {
   lives: 8,
   coinsCollected: 0,
   shopCoins: 0,
+  campaignXp: 0,
+  levelStreak: 0,
+  lastClearSummary: null,
   combo: 0,
   comboTimer: 0,
   settings: Object.assign({}, defaultSettings),
@@ -652,6 +655,10 @@ function loadSavedData(){
     if(c !== null) state.coinsCollected = parseInt(c, 10) || 0;
     const sc = localStorage.getItem('geodino_shop_coins');
     if(sc !== null) state.shopCoins = parseInt(sc, 10) || 0;
+    const xp = localStorage.getItem('geodino_campaign_xp');
+    if(xp !== null) state.campaignXp = parseInt(xp, 10) || 0;
+    const streak = localStorage.getItem('geodino_level_streak');
+    if(streak !== null) state.levelStreak = parseInt(streak, 10) || 0;
     const u = localStorage.getItem('geodino_upgrades');
     if(u) state.upgrades = Object.assign(state.upgrades, JSON.parse(u));
     const l = localStorage.getItem('geodino_unlocked_levels');
@@ -698,6 +705,8 @@ function saveData(){
     localStorage.setItem('geodino_flappy21', JSON.stringify(state.flappy21 || {}));
     localStorage.setItem('geodino_coins', state.coinsCollected);
     localStorage.setItem('geodino_shop_coins', state.shopCoins || 0);
+    localStorage.setItem('geodino_campaign_xp', state.campaignXp || 0);
+    localStorage.setItem('geodino_level_streak', state.levelStreak || 0);
     localStorage.setItem('geodino_upgrades', JSON.stringify(state.upgrades));
     localStorage.setItem('geodino_unlocked_levels', state.unlockedLevels);
     localStorage.setItem('geodino_highscore', state.highScore || 0);
@@ -10857,9 +10866,25 @@ function levelClear(){
   
   // Record stars if higher
   const currentStars = state.levelStars[state.levelIndex] || 0;
+  const firstClear = currentStars === 0;
+  const starGain = Math.max(0, stars - currentStars);
   if(stars > currentStars) {
     state.levelStars[state.levelIndex] = stars;
   }
+
+  // First clears and genuine star improvements feed the shop without allowing
+  // a replay to farm the same reward forever.
+  const tokenReward = firstClear ? 3 + Math.floor(state.levelIndex / 5) : starGain;
+  const xpReward = 100 + stars * 25 + (firstClear ? state.levelIndex * 5 : starGain * 20);
+  state.shopCoins = (state.shopCoins || 0) + tokenReward;
+  state.campaignXp = (state.campaignXp || 0) + xpReward;
+  state.levelStreak = firstClear ? (state.levelStreak || 0) + 1 : state.levelStreak || 0;
+  state.lastClearSummary = {
+    stars, tokenReward, xpReward, firstClear, streak: state.levelStreak,
+    coins: state.coinsCollectedInLevel, totalCoins: state.totalCoinsInLevel,
+    zombies: state.zombiesKilledInLevel, totalZombies: state.totalZombiesInLevel
+  };
+  toast(`+${tokenReward} shop token${tokenReward === 1 ? '' : 's'} · +${xpReward} XP`, 2400);
   
   state.unlockedLevels = Math.min(MAX_LEVELS, Math.max(state.unlockedLevels || 1, state.levelIndex + 2));
   saveData();
@@ -20377,6 +20402,15 @@ function drawLevelClear(){
   ctx.font='14px sans-serif';
   ctx.fillStyle='#cbd5e1';
   ctx.fillText(`მონეტები: ${state.coinsCollectedInLevel}/${state.totalCoinsInLevel} · ზომბები: ${state.zombiesKilledInLevel}/${state.totalZombiesInLevel}`, W/2, H/2 + 95);
+  const reward = state.lastClearSummary;
+  if(reward){
+    ctx.font='bold 16px sans-serif';
+    ctx.fillStyle='#8ff0b5';
+    ctx.fillText(`+${reward.tokenReward} SHOP TOKENS   ·   +${reward.xpReward} XP`, W/2, H/2 + 128);
+    ctx.font='13px sans-serif';
+    ctx.fillStyle='#ffd86b';
+    ctx.fillText(`${reward.firstClear ? 'FIRST CLEAR' : 'STAR IMPROVEMENT'}   ·   STREAK ${reward.streak}`, W/2, H/2 + 151);
+  }
 }
 
 function drawWin(){
@@ -20789,4 +20823,3 @@ if(level.coinBags) level.coinBags.forEach(drawCoinBag);
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
-

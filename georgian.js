@@ -188,6 +188,33 @@ food in one run|საკვები ერთ ცდაში
 pipe pairs|წყვილი მილი
 ms/cell|მწმ/უჯრა
 of 3|სულ 3
+RARITY|იშვიათობა
+STYLE|სტილი
+become|გადაიქცევა
+token|ჟეტონი
+unlock permanent gear|მუდმივი აღჭურვილობის გახსნა
+RARE|იშვიათი
+EPIC|ეპიკური
+ONE-TIME PURCHASE|ერთჯერადი შენაძენი
+EXPEDITION MAP|ექსპედიციის რუკა
+CHOOSE YOUR ROUTE|აირჩიე მარშრუტი
+ROUTES|მარშრუტი
+STARS|ვარსკვლავი
+PINE|ფიჭვი
+RUST|ჟანგი
+NEON|ნეონი
+SKY|ცა
+ASH|ფერფლი
+FROST|ყინვა
+START|დაწყება
+LOCKED ROUTE|ჩაკეტილი მარშრუტი
+CLEAR PREVIOUS LEVEL|დაასრულე წინა დონე
+LOCKED|ჩაკეტილი
+REWARD|ჯილდო
+CHAPTER I|თავი I
+CHAPTER II|თავი 2
+FINAL ARC|ფინალური რკალი
+CLEAR A ROUTE TO UNLOCK THE NEXT · ★ STARS IMPROVE YOUR REWARD RANK|დაასრულე მარშრუტი შემდეგის გასახსნელად · ★ ვარსკვლავები ზრდის ჯილდოს რანგს
 `;
  const words = `
 Titan Factory|ტიტანების ქარხანა
