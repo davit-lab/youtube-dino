@@ -1333,18 +1333,23 @@ function drawEndgameTerrain() {
     ctx.fillRect(left, p.y, right - left, 5);
     ctx.fillStyle = "rgba(255,255,255,.22)";
     ctx.fillRect(left, p.y, right - left, 1);
-    ctx.strokeStyle = "rgba(12,20,23,.4)";
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = "rgba(12,20,23,.32)";
+    ctx.lineWidth = 1.5;
     for (
-      let k = Math.ceil((left + camX) / 68) * 68 - camX;
+      let k = Math.ceil((left + camX) / 37) * 37 - camX;
       k < right;
-      k += 68
+      k += 37
     ) {
+      const grain = Math.floor((k + camX) / 37);
+      if ((grain * 17 + Math.floor(level.levelIndex || 0)) % 4 !== 0) continue;
       ctx.beginPath();
-      ctx.moveTo(k, p.y + 10);
-      ctx.lineTo(k - 6, p.y + 26);
-      ctx.lineTo(k + 14, p.y + 36);
+      ctx.moveTo(k + 2, p.y + 8);
+      ctx.lineTo(k - 3, p.y + 16);
+      ctx.lineTo(k + 5, p.y + 23);
+      ctx.lineTo(k + 1, p.y + 31);
       ctx.stroke();
+      ctx.fillStyle = "rgba(226,213,180,.12)";
+      ctx.fillRect(k + 12, p.y + 15 + (grain % 3) * 5, 3, 2);
     }
     if (level.musicTrack === "jungle") {
       ctx.strokeStyle = "#729b67";
@@ -1539,34 +1544,35 @@ function drawEndgameBackdrop() {
     }
   } else {
     for (let layer = 0; layer < 3; layer++) {
-      const spacing = layer ? 357 : 517,
+      const spacing = layer ? 430 : 620,
         shift = camX * (0.025 + layer * 0.05),
         y = GROUND_Y + 80;
       ctx.fillStyle =
         theme === "volcano"
-          ? ["rgba(64,41,41,.25)", "rgba(54,37,39,.35)", "rgba(37,29,35,.5)"][
-              layer
-            ]
-          : ["rgba(58,90,106,.25)", "rgba(27,57,72,.35)", "rgba(17,39,53,.5)"][
-              layer
-            ];
+          ? ["rgba(64,41,41,.25)", "rgba(54,37,39,.35)", "rgba(37,29,35,.5)"][layer]
+          : ["rgba(58,90,106,.22)", "rgba(27,57,72,.31)", "rgba(17,39,53,.45)"][layer];
       for (
         let i = Math.floor(shift / spacing) - 1;
         i < Math.ceil((shift + W) / spacing) + 1;
         i++
       ) {
-        const x = i * spacing - shift,
-          h = 120 + Math.abs(Math.sin(i * 2.37)) * 180;
+        const x = i * spacing - shift;
+        const h = 105 + Math.abs(Math.sin(i * 2.37 + layer * 1.2)) * (150 + layer * 38);
         ctx.beginPath();
-        ctx.moveTo(x - 130, y);
-        ctx.lineTo(x + 20, y - h);
-        ctx.lineTo(x + 60, y - h + 37);
-        ctx.lineTo(x + 110, y - h + 12);
-        ctx.lineTo(x + 230, y);
+        ctx.moveTo(x - 180, y);
+        ctx.bezierCurveTo(x - 145, y - h * 0.2, x - 118, y - h * 0.76, x - 48, y - h * 0.73);
+        ctx.bezierCurveTo(x + 5, y - h * 0.72, x + 18, y - h, x + 64, y - h * 0.91);
+        ctx.bezierCurveTo(x + 128, y - h * 0.79, x + 125, y - h * 0.24, x + 202, y - h * 0.17);
+        ctx.quadraticCurveTo(x + 255, y - h * 0.12, x + 300, y);
         ctx.closePath();
         ctx.fill();
       }
     }
+    const haze = ctx.createLinearGradient(0, GROUND_Y - 210, 0, GROUND_Y + 20);
+    haze.addColorStop(0, "rgba(214,218,196,0)");
+    haze.addColorStop(1, "rgba(214,218,196,.09)");
+    ctx.fillStyle = haze;
+    ctx.fillRect(0, GROUND_Y - 210, W, 230);
     if (theme === "finale") {
       ctx.strokeStyle = "rgba(186,214,211,.14)";
       ctx.lineWidth = 1;
