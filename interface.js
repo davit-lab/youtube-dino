@@ -238,10 +238,6 @@ function drawWorkshopShop() {
   u.button(u.back(), "← უკან");
   u.text("THE WORKSHOP", 184, 57, 28, "#eee4cd");
   u.text("Equipment for the next journey.", 184, 83, 13, "#afb7a4");
-  const currentItems = shopItems();
-  const ownedCount = currentItems.filter(item => shopItemStatus(item).owned).length;
-  u.text(`${ownedCount}/${currentItems.length} COLLECTED`, 620, 57, 12, "#9ed0b5", "center");
-  u.text("RARITY · POWER · STYLE", 620, 78, 10, "#6e9c8c", "center");
   u.text(
     `${state.coinsCollected || 0} COINS`,
     1136,
@@ -267,14 +263,14 @@ function drawWorkshopShop() {
       (state.shopTab || "upgrades") === tab.id,
     );
   u.text(
-    `${COIN_EXCHANGE_RATE} coins become 1 token · tokens unlock permanent gear`,
+    "Collect coins. Exchange them for shop tokens.",
     1136,
     139,
     12,
     "#afb7a4",
     "right",
   );
-  const items = currentItems,
+  const items = shopItems(),
     max = Math.max(
       0,
       Math.ceil(items.length / 3) * (l.h + l.rowGap) -
@@ -296,18 +292,16 @@ function drawWorkshopShop() {
     const b = shopCard(item, i);
     if (b.y + b.h < l.top || b.y > l.bottom) return;
     const status = shopItemStatus(item);
-    const rarity = item.cost >= 120 ? { label: "LEGENDARY", color: "#e7a66b" } : item.cost >= 70 ? { label: "EPIC", color: "#b58fe3" } : item.cost >= 35 ? { label: "RARE", color: "#6ec4d3" } : { label: "STANDARD", color: "#9eb58b" };
     ctx.fillStyle = "#172a23";
     ctx.fillRect(b.x + 4, b.y + 6, b.w, b.h);
-    ctx.fillStyle = "#e9dfc6";
+    ctx.fillStyle = u.paper;
     ctx.fillRect(b.x, b.y, b.w, b.h);
-    ctx.fillStyle = status.equipped ? "#8bc58b" : rarity.color;
+    ctx.fillStyle = status.equipped ? "#748959" : "#d4c6a4";
     ctx.fillRect(b.x, b.y, b.w, 4);
-    ctx.fillStyle = status.equipped ? "#d3edcf" : "#dcd2b7";
+    ctx.fillStyle = "#dcd2b7";
     ctx.fillRect(b.x + 15, b.y + 20, 74, 83);
     drawWorkshopIcon(item, b.x + 52, b.y + 61);
     const title = item.title.replace(item.icon, "").trim();
-    u.text(rarity.label, b.x + 103, b.y + 21, 9, rarity.color);
     u.wrap(title, b.x + 103, b.y + 32, 225, 15, u.ink, 2);
     u.wrap(item.desc, b.x + 103, b.y + 78, 222, 12, "#67705e", 2);
     u.text(
@@ -319,9 +313,8 @@ function drawWorkshopShop() {
       b.x + 16,
       b.y + 121,
       11,
-      status.owned ? "#4f805f" : rarity.color,
+      status.owned ? "#5f7751" : "#7b6541",
     );
-    u.text(status.equipped ? "READY FOR DEPLOYMENT" : status.owned ? "PERMANENT UNLOCK" : "ONE-TIME PURCHASE", b.x + 16, b.y + 134, 8, "#71806c");
     u.button({ x: b.x + 16, y: b.y + 137, w: 88, h: 28 }, "PREVIEW");
     u.button(
       { x: b.x + b.w - 135, y: b.y + 137, w: 119, h: 28 },
@@ -400,108 +393,96 @@ function handleWorkshopShop(x, y) {
 
 function dirtLevelBlock(i) {
   return {
-    x: 34 + (i % 5) * 236,
-    y: 142 + Math.floor(i / 5) * 78,
-    w: 218,
-    h: 66,
+    x: 176 + (i % 5) * 180,
+    y: 140 + Math.floor(i / 5) * 91,
+    w: 128,
+    h: 76,
   };
 }
-
-const LEVEL_SELECT_THEMES = [
-  { short: 'PINE', color: '#65c18c', dark: '#173c35', accent: '#d7f7bf' },
-  { short: 'RUST', color: '#e58b58', dark: '#4b2b2c', accent: '#ffd7a8' },
-  { short: 'NEON', color: '#49c4e8', dark: '#17304e', accent: '#baf4ff' },
-  { short: 'SKY', color: '#b78cff', dark: '#2a2252', accent: '#eee0ff' },
-  { short: 'ASH', color: '#ff786e', dark: '#4a2735', accent: '#ffd0c4' },
-  { short: 'FROST', color: '#9cd9e8', dark: '#1f3c57', accent: '#e1fbff' },
-];
-
-function levelSelectMeta(i) {
-  const source = LEVELS[i] || {};
-  const theme = LEVEL_SELECT_THEMES[i % LEVEL_SELECT_THEMES.length];
-  const special = source.isSnakeLevel ? 'SNAKE RUN' : source.isFlappyLevel ? 'FLIGHT' : source.hazardType && source.hazardType !== 'none' ? source.hazardType.replaceAll('_', ' ').toUpperCase() : theme.short;
-  const rating = Math.min(5, Math.max(1, Math.round((i + 2) / 4)));
-  const milestone = i === 0 ? 'START' : i === 6 ? 'CHAPTER I' : i === 13 ? 'CHAPTER II' : i === 19 ? 'FINAL ARC' : (i + 1) % 5 === 0 ? 'REWARD' : '';
-  return { source, theme, special, rating, milestone };
-}
-
-function drawLevelSelectCard(i, b, open, hover) {
-  const u = WorkshopUI;
-  const meta = levelSelectMeta(i);
-  const stars = state.levelStars?.[i] || 0;
-  const isCurrent = i === state.levelIndex;
-  ctx.fillStyle = 'rgba(5, 18, 26, 0.25)';
-  ctx.fillRect(b.x + 4, b.y + 5, b.w, b.h);
-  ctx.fillStyle = open ? meta.theme.dark : '#26353b';
-  ctx.fillRect(b.x, b.y, b.w, b.h);
-  ctx.fillStyle = open ? meta.theme.color : '#405159';
-  ctx.fillRect(b.x, b.y, 6, b.h);
-  ctx.fillStyle = open ? 'rgba(255,255,255,0.08)' : '#314148';
-  ctx.fillRect(b.x + 6, b.y, b.w - 6, 18);
-  ctx.fillStyle = open ? meta.theme.accent : '#526269';
-  ctx.fillRect(b.x + b.w - 54, b.y + 8, 38, 4);
-  ctx.fillRect(b.x + b.w - 42, b.y + 14, 26, 3);
-  ctx.fillStyle = open ? meta.theme.color : '#607078';
-  ctx.beginPath();
-  ctx.moveTo(b.x + 8, b.y + b.h - 1);
-  ctx.lineTo(b.x + 58, b.y + 35);
-  ctx.lineTo(b.x + 106, b.y + b.h - 1);
-  ctx.fill();
-  if (open) {
-    ctx.globalAlpha = 0.85;
-    ctx.fillStyle = meta.theme.accent;
-    ctx.fillRect(b.x + 118, b.y + 46, 9, 9);
-    ctx.fillRect(b.x + 132, b.y + 41, 7, 14);
-    ctx.fillRect(b.x + 144, b.y + 49, 13, 6);
-    ctx.globalAlpha = 1;
-  }
-  if (hover && open) {
-    ctx.strokeStyle = '#fff0b5';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(b.x - 3, b.y - 3, b.w + 6, b.h + 6);
-  } else if (isCurrent && open) {
-    ctx.strokeStyle = meta.theme.color;
-    ctx.lineWidth = 2;
-    ctx.strokeRect(b.x - 2, b.y - 2, b.w + 4, b.h + 4);
-  }
-  u.text(`${String(i + 1).padStart(2, '0')}`, b.x + 17, b.y + 40, 22, open ? '#ffffff' : '#708087', 'center');
-  u.text(open ? (meta.source.name?.split('—')[1]?.trim() || `EXPEDITION ${i + 1}`) : 'LOCKED ROUTE', b.x + 42, b.y + 36, 12, open ? '#f8f2df' : '#91a0a3', 'left');
-  u.text(open ? meta.special : 'CLEAR PREVIOUS LEVEL', b.x + 42, b.y + 53, 9, open ? meta.theme.accent : '#63747a', 'left');
-  u.text(open ? '★'.repeat(stars) + '☆'.repeat(3 - stars) : 'LOCKED', b.x + b.w - 65, b.y + 45, 11, open ? '#ffd86b' : '#89989a', 'center');
-  if (meta.milestone) u.text(meta.milestone, b.x + b.w - 20, b.y + 28, 8, open ? meta.theme.accent : '#718086', 'right');
-  u.text(`D${meta.rating}`, b.x + b.w - 20, b.y + 56, 9, open ? '#ffffff' : '#708087', 'right');
-}
-
 function drawDirtLevelSelect() {
   const u = WorkshopUI;
-  ctx.fillStyle = '#07151d';
+  ctx.fillStyle = "#b7c8ba";
   ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = '#0d2930';
-  ctx.fillRect(0, 0, W, 112);
-  ctx.fillStyle = '#123944';
-  ctx.fillRect(0, 108, W, 4);
-  for (let x = 0; x < W; x += 72) {
-    ctx.fillStyle = x % 144 === 0 ? '#12303a' : '#0b222b';
-    ctx.fillRect(x, 112, 36, H - 112);
+  ctx.fillStyle = "#cbd6c4";
+  for (const [x, y, w] of [
+    [85, 95, 210],
+    [450, 66, 160],
+    [825, 105, 235],
+  ]) {
+    ctx.fillRect(x, y, w, 12);
+    ctx.fillRect(x + 25, y - 12, w - 60, 12);
   }
+  ctx.fillStyle = "#98ad91";
+  ctx.beginPath();
+  ctx.moveTo(0, H);
+  ctx.lineTo(0, 500);
+  ctx.lineTo(200, 402);
+  ctx.lineTo(420, 492);
+  ctx.lineTo(655, 391);
+  ctx.lineTo(900, 475);
+  ctx.lineTo(1200, 403);
+  ctx.lineTo(1200, H);
+  ctx.fill();
   u.button(u.back(), "← უკან");
-  u.text('EXPEDITION MAP', 184, 57, 28, '#e9f4df');
-  u.text('CHOOSE YOUR ROUTE', 184, 81, 11, '#74b7a1');
-  const unlocked = Math.min(MAX_LEVELS, state.unlockedLevels || 1);
-  const starsTotal = Object.values(state.levelStars || {}).reduce((sum, value) => sum + Number(value || 0), 0);
-  u.text(`${unlocked}/${MAX_LEVELS} ROUTES`, W - 220, 47, 11, '#d8e8d1');
-  u.text(`${starsTotal} / ${MAX_LEVELS * 3} STARS`, W - 220, 69, 11, '#ffd86b');
-  ctx.fillStyle = '#244b4a';
-  ctx.fillRect(W - 220, 82, 164, 5);
-  ctx.fillStyle = '#65c18c';
-  ctx.fillRect(W - 220, 82, 164 * (unlocked / MAX_LEVELS), 5);
+  u.text("აირჩიე დონე", W / 2, 60, 28, "#2b4435", "center");
+  u.text(
+    "გაიარე დონე და გახსენი შემდეგი.",
+    W / 2,
+    88,
+    13,
+    "#51674f",
+    "center",
+  );
   for (let i = 0; i < Math.min(MAX_LEVELS, LEVELS.length); i++) {
-    const b = dirtLevelBlock(i);
-    drawLevelSelectCard(i, b, i + 1 <= unlocked, menuPointer.active && u.hit(menuPointer.x, menuPointer.y, b));
+    const b = dirtLevelBlock(i),
+      open = i + 1 <= (state.unlockedLevels || 1),
+      hover = menuPointer.active && u.hit(menuPointer.x, menuPointer.y, b);
+    ctx.fillStyle = "#738365";
+    ctx.fillRect(b.x + 6, b.y + 8, b.w, b.h);
+    ctx.fillStyle = open ? "#795536" : "#687061";
+    ctx.fillRect(b.x, b.y, b.w, b.h);
+    ctx.fillStyle = open ? "#a0784f" : "#828677";
+    ctx.fillRect(b.x + 5, b.y + 12, b.w - 10, 7);
+    const colors = open
+      ? ["#906a43", "#61472f", "#b08b5f"]
+      : ["#757c6c", "#586452", "#8b917f"];
+    for (let k = 0; k < 16; k++) {
+      const px = 8 + ((k * 37 + i * 13) % 110),
+        py = 26 + ((k * 19 + i * 7) % 50);
+      ctx.fillStyle = colors[k % 3];
+      ctx.fillRect(b.x + px, b.y + py, k % 3 === 0 ? 12 : 6, k % 2 ? 5 : 8);
+    }
+    ctx.fillStyle = open ? "#607d3d" : "#78856c";
+    ctx.fillRect(b.x - 2, b.y, b.w + 4, 11);
+    ctx.fillStyle = open ? "#92aa55" : "#a0ac8d";
+    ctx.fillRect(b.x, b.y, b.w, 4);
+    ctx.fillStyle = open ? "#516b33" : "#6e7b60";
+    for (let k = 0; k < 7; k++)
+      ctx.fillRect(b.x + 6 + k * 18, b.y + 9, 12, 5 + (k % 3) * 3);
+    if (hover && open) {
+      ctx.strokeStyle = "#eadbb0";
+      ctx.lineWidth = 3;
+      ctx.strokeRect(b.x - 4, b.y - 4, b.w + 8, b.h + 8);
+    }
+    ctx.textAlign = "center";
+    ctx.font = "bold 34px monospace";
+    ctx.fillStyle = open ? "#3d2c20" : "#505b49";
+    ctx.fillText(String(i + 1), b.x + b.w / 2 + 2, b.y + 60);
+    ctx.fillStyle = open ? "#fff0c6" : "#c5cabb";
+    ctx.fillText(String(i + 1), b.x + b.w / 2, b.y + 58);
   }
-  ctx.fillStyle = '#0d2930';
-  ctx.fillRect(0, H - 32, W, 32);
-  u.text('CLEAR A ROUTE TO UNLOCK THE NEXT · ★ STARS IMPROVE YOUR REWARD RANK', W / 2, H - 12, 10, '#8fbbb0', 'center');
+  ctx.fillStyle = "#5d763e";
+  ctx.fillRect(0, H - 32, W, 9);
+  ctx.fillStyle = "#6d5037";
+  ctx.fillRect(0, H - 23, W, 23);
+  u.text(
+    "ახალი დონე წინა დონის დასრულების შემდეგ გაიხსნება.",
+    W / 2,
+    H - 57,
+    13,
+    "#344e36",
+    "center",
+  );
 }
 function handleDirtLevelSelect(x, y) {
   const u = WorkshopUI;
