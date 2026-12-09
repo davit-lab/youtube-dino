@@ -4195,28 +4195,24 @@ function updateWeather(dt){
 }
 
 function drawWeatherWorld(){
-  // ---- Fog: flat dithered pixel bands (no soft radial blobs / glow) ----
+  // Low, soft fog banks replace the repeated rectangular overlays.
   if(weather.curFogAlpha > 0.05){
     const hazeRGB = (weather.type === 'ash') ? [70, 60, 60] : (weather.type === 'haze') ? [80, 160, 100] : [110, 135, 160];
     for(const cloud of weather.fogClouds){
       const cx = cloud.x - camX * 0.4;
       if(cx < -350 || cx > W + 350) continue;
       const a = Math.min(0.5, cloud.alpha * weather.curFogAlpha);
-      const w = cloud.r * 1.5;
-      const top = cloud.y;
-      ctx.fillStyle = `rgba(${hazeRGB[0]}, ${hazeRGB[1]}, ${hazeRGB[2]}, ${a})`;
-      ctx.fillRect(cx - w / 2, top - 6, w, 40);
-      ctx.fillRect(cx - w * 0.22, top - 16, w * 0.44, 12);
-      ctx.fillStyle = `rgba(${hazeRGB[0]}, ${hazeRGB[1]}, ${hazeRGB[2]}, ${a * 0.55})`;
-      for(let dy = 0; dy < 36; dy += 4){
-        const flip = (dy / 4) % 2;
-        ctx.fillRect(cx - w / 2 - 7 + flip * 5, top - 6 + dy, 5, 3);
-        ctx.fillRect(cx + w / 2 + 2 - flip * 5, top - 6 + dy, 5, 3);
-      }
+      const radiusX = cloud.r * 1.35;
+      const centerY = cloud.y + 12;
+      const vapor = ctx.createRadialGradient(cx, centerY, 4, cx, centerY, radiusX);
+      vapor.addColorStop(0, `rgba(${hazeRGB[0]}, ${hazeRGB[1]}, ${hazeRGB[2]}, ${a * 0.48})`);
+      vapor.addColorStop(0.58, `rgba(${hazeRGB[0]}, ${hazeRGB[1]}, ${hazeRGB[2]}, ${a * 0.22})`);
+      vapor.addColorStop(1, `rgba(${hazeRGB[0]}, ${hazeRGB[1]}, ${hazeRGB[2]}, 0)`);
+      ctx.fillStyle = vapor;
+      ctx.beginPath();
+      ctx.ellipse(cx, centerY, radiusX, 30, 0, 0, Math.PI * 2);
+      ctx.fill();
     }
-    // flat fog wash over the whole screen
-    ctx.fillStyle = `rgba(${hazeRGB[0]}, ${hazeRGB[1]}, ${hazeRGB[2]}, ${Math.min(0.2, weather.curFogAlpha * 0.14)})`;
-    ctx.fillRect(0, 0, W, H);
   }
 
   // ---- Rain / storm: chunky pixel streaks with ground splashes ----
@@ -4258,18 +4254,14 @@ function drawWeatherWorld(){
 function drawWeatherOverlay(){
   const ph = dayPhase();
 
-  // ---- Fog wash: flat retro dither, no spotlight / glow ----
+  // A restrained distance haze keeps the skyline legible without tiled fog bands.
   if(weather.curFogAlpha > 0.15){
     const fogRGB = (weather.type === 'ash') ? [70, 60, 60] : (weather.type === 'haze') ? [95, 150, 110] : [115, 135, 155];
-    ctx.fillStyle = `rgba(${fogRGB[0]}, ${fogRGB[1]}, ${fogRGB[2]}, ${Math.min(0.26, weather.curFogAlpha * 0.18)})`;
-    ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = `rgba(${fogRGB[0]}, ${fogRGB[1]}, ${fogRGB[2]}, ${Math.min(0.10, weather.curFogAlpha * 0.06)})`;
-    for(let yy = 0; yy < H; yy += 6){
-      const flip = Math.floor(yy / 6) % 2;
-      for(let xx = 0; xx < W; xx += 12){
-        ctx.fillRect(xx + flip * 6, yy, 6, 3);
-      }
-    }
+    const haze = ctx.createLinearGradient(0, H * 0.36, 0, H);
+    haze.addColorStop(0, `rgba(${fogRGB[0]}, ${fogRGB[1]}, ${fogRGB[2]}, 0)`);
+    haze.addColorStop(1, `rgba(${fogRGB[0]}, ${fogRGB[1]}, ${fogRGB[2]}, ${Math.min(0.22, weather.curFogAlpha * 0.14)})`);
+    ctx.fillStyle = haze;
+    ctx.fillRect(0, H * 0.36, W, H * 0.64);
   }
 
   // ---- Time-of-day grade: flat full-screen tints ----
@@ -9371,7 +9363,6 @@ shrineGates: [
   });
 
   installFieldNotes(levels);
-  installCampaignLandmarks(levels);
   return levels;
 }
 
@@ -9397,7 +9388,8 @@ function installFieldNotes(levels) {
     if (!lvl || !lvl.width || lvl.isTrainLevel || lvl.isHoverbikeLevel || lvl.isAirplaneLevel || lvl.isJetskiLevel) continue;
     const candidates = (lvl.plats || []).filter((p) =>
       p && Number.isFinite(p.x) && Number.isFinite(p.y) && p.w >= 72 &&
-      p.y >= GROUND_Y - 260 && p.y <= GROUND_Y + 30 && p.x > 90 && p.x + p.w < lvl.width - 120
+      !p.vx && !p.vy && !p.isTreadmill &&
+      p.y >= GROUND_Y - 260 && p.y <= GROUND_Y + 30 && p.x + p.w > 150 && p.x + p.w < lvl.width - 120
     );
     const used = new Set();
     const ratios = [0.2, 0.5, 0.8];
@@ -9406,19 +9398,22 @@ function installFieldNotes(levels) {
       const pool = candidates.filter((p) => !used.has(p));
       if (!pool.length) return null;
       const platform = pool.sort((a, b) => {
-        const score = (p) => Math.abs(p.x + p.w / 2 - target) +
-          Math.abs(GROUND_Y - p.y - 100) * 0.42 + (p.w < 105 ? 45 : 0);
+        const score = (p) => {
+          const center = p.x + p.w / 2;
+          const overshoot = Math.max(0, center - target) * 1.4;
+          return Math.abs(center - target) + overshoot +
+            Math.abs(GROUND_Y - p.y - 100) * 0.42 + (p.w < 105 ? 45 : 0);
+        };
         return score(a) - score(b);
       })[0];
       used.add(platform);
-      const ledgeW = 126;
-      const ledgeX = Math.max(platform.x - 8, Math.min(platform.x + platform.w - ledgeW + 8, target - ledgeW / 2));
-      const ledgeY = Math.max(GROUND_Y - 228, platform.y - 72);
-      lvl.plats.push({ x: ledgeX, y: ledgeY, w: ledgeW, h: 18, oneWay: true, fieldNoteLedge: true });
+      const center = platform.vx
+        ? platform.x + platform.w / 2
+        : Math.max(platform.x + 30, Math.min(platform.x + platform.w - 30, target));
       return {
         id,
-        x: ledgeX + ledgeW / 2 - 15,
-        y: ledgeY - 39,
+        x: center - 15,
+        y: platform.y - 39,
         w: 30,
         h: 34,
         taken: false,
@@ -9426,49 +9421,6 @@ function installFieldNotes(levels) {
     }).filter(Boolean);
     if (marks.length === 3) lvl.fieldNotes = { title: titles[index], marks };
   }
-}
-
-function installCampaignLandmarks(levels) {
-  const landmarkByTheme = {
-    dusk_suburbs: ["cottage", "water_tower", "cottage"],
-    cyberpunk_alley: ["neon_tower", "neon_tower", "neon_tower"],
-    horror_ruins: ["ruin_arch", "dead_tree", "ruin_arch"],
-    new_york_city: ["city_tower", "water_tower", "city_tower"],
-    volcanic_inferno: ["volcano_ridge", "volcano_ridge", "volcano_ridge"],
-    nuclear_lab: ["silo", "pipe_bridge", "silo"],
-    industrial_factory: ["silo", "pipe_bridge", "silo"],
-    frozen_tundra: ["ice_spire", "ice_spire", "ice_spire"],
-    cosmic_void: ["cosmic_gate", "crystal_cluster", "cosmic_gate"],
-    doomsday_city: ["ruin_arch", "city_tower", "ruin_arch"],
-    glitch_cyberverse: ["neon_tower", "cosmic_gate", "neon_tower"],
-    infernal_volcano: ["volcano_ridge", "silo", "volcano_ridge"],
-    sakura_japan: ["blossom_tree", "pagoda", "blossom_tree"],
-    china_city: ["pagoda", "city_tower", "pagoda"],
-    toxic_sewers: ["pipe_bridge", "ruin_arch", "pipe_bridge"],
-    prehistoric_jungle: ["jungle_tree", "jungle_tree", "jungle_tree"],
-    gothic_cemetery: ["dead_tree", "ruin_arch", "dead_tree"],
-  };
-  const placements = [0.16, 0.51, 0.84];
-  levels.slice(0, 14).forEach((lvl, index) => {
-    if (!lvl || !lvl.width || lvl.isTrainLevel || lvl.isHoverbikeLevel || lvl.isAirplaneLevel || lvl.isJetskiLevel) return;
-    const types = landmarkByTheme[lvl.theme] || ["ruin_arch", "city_tower", "ruin_arch"];
-    lvl.setPieces = lvl.setPieces || [];
-    placements.forEach((ratio, pieceIndex) => {
-      const width = pieceIndex === 1 ? 390 : 300;
-      const x = Math.round(Math.max(150, Math.min(lvl.width - width - 180, lvl.width * ratio)));
-      if (!lvl.setPieces.some((piece) => Math.abs(piece.x - x) < 240)) {
-        lvl.setPieces.push({
-          type: types[pieceIndex],
-          x,
-          y: GROUND_Y,
-          w: width,
-          h: 190 + ((index * 19 + pieceIndex * 37) % 95),
-          seed: index * 7 + pieceIndex * 3,
-          color: ["#65754d", "#b18b61", "#91a394"][index % 3],
-        });
-      }
-    });
-  });
 }
 
 function fieldNoteColor(theme = "") {
@@ -11423,24 +11375,41 @@ function drawCelestials(ph, cfg){
   }
 }
 
-// --- Blocky parallax motif library (flat pixels, no glow) ---
+// --- Layered parallax silhouettes with restrained material texture ---
 const MOTIFS = {
   hills(cfg){
     parRow(cfg, (x, i) => {
       const h = cfg.h + sgn(i, cfg.seed, 56);
-      const w = cfg.w || h;
-      for(let k = 0; k < 5; k++){
-        const half = (w / 2) * (1 - k / 5);
-        ctx.fillStyle = cfg.c[0];
-        ctx.fillRect(Math.floor(x - half), Math.floor(cfg.y - h + k * (h / 5)), Math.floor(half * 2 + 1), Math.floor(h / 5 + 1));
-      }
-      ctx.fillStyle = cfg.c[1];
-      ctx.fillRect(x + w * 0.32, cfg.y - h, w * 0.13, h);
-      ctx.fillRect(x - w * 0.45, cfg.y - h, w * 0.13, h * 0.6);
+      const w = cfg.w || (cfg.spacing || 340) * 1.42;
+      const left = x - w / 2;
+      const right = x + w / 2;
+      const ridge = cfg.y - h;
+      const slope = Math.sin(i * 1.71 + cfg.seed) * h * 0.13;
+      const land = ctx.createLinearGradient(0, ridge, 0, cfg.y);
+      land.addColorStop(0, cfg.c[0]);
+      land.addColorStop(1, cfg.c[1]);
+      ctx.fillStyle = land;
+      ctx.beginPath();
+      ctx.moveTo(left, cfg.y + 4);
+      ctx.bezierCurveTo(left + w * 0.16, cfg.y - h * 0.16, left + w * 0.2, ridge + h * 0.24, x - w * 0.2, ridge + h * 0.3);
+      ctx.quadraticCurveTo(x - w * 0.08, ridge + slope, x + w * 0.02, ridge + h * 0.1);
+      ctx.bezierCurveTo(x + w * 0.17, ridge + h * 0.24, right - w * 0.17, cfg.y - h * 0.43, right, cfg.y + 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.globalAlpha = 0.16;
+      ctx.strokeStyle = cfg.c[1];
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(left + w * 0.14, cfg.y - h * 0.12);
+      ctx.quadraticCurveTo(x - w * 0.12, cfg.y - h * 0.46, x + w * 0.06, cfg.y - h * 0.36);
+      ctx.quadraticCurveTo(x + w * 0.27, cfg.y - h * 0.28, right - w * 0.1, cfg.y - h * 0.08);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
     });
   },
   city(cfg){
-    parRow(cfg, (x, i) => {
+    const skyline = { ...cfg, spacing: (cfg.spacing || 340) * 1.45 };
+    parRow(skyline, (x, i) => {
       const bh = cfg.h + sgn(i, cfg.seed, cfg.hv || 80);
       const bw = (cfg.w || 150) * (0.78 + (sgn(i, cfg.seed + 4, 5) / 18));
       const left = x - bw / 2;
@@ -11467,14 +11436,14 @@ const MOTIFS = {
         ctx.fillStyle = cfg.c[1];
         ctx.fillRect(x - 3, cfg.y - bh - 28, 6, 28);
       }
-      for(let row = 0; row < Math.floor(bh / 24); row++){
-        const wy = cfg.y - bh + 16 + row * 24;
-        for(let col = 0; col < Math.floor(bw / 27); col++){
+      for(let row = 0; row < Math.floor(bh / 36); row++){
+        const wy = cfg.y - bh + 20 + row * 36;
+        for(let col = 0; col < 2; col++){
           const seed = i * 31 + row * 13 + col * 7;
-          if(sgn(seed, cfg.seed, 5) < 2) continue;
-          const wx = left + 10 + col * 27;
-          ctx.fillStyle = sgn(seed, cfg.seed + 5, 4) === 0 ? "rgba(232,204,143,.46)" : "rgba(210,195,155,.18)";
-          ctx.fillRect(wx, wy, 7, 10);
+          if(sgn(seed, cfg.seed, 5) < 3) continue;
+          const wx = left + bw * (col === 0 ? 0.2 : 0.68);
+          ctx.fillStyle = sgn(seed, cfg.seed + 5, 4) === 0 ? "rgba(232,204,143,.42)" : "rgba(210,195,155,.16)";
+          ctx.fillRect(wx, wy, 6, 9);
         }
       }
       ctx.fillStyle = cfg.c[1];
@@ -12096,7 +12065,7 @@ const BG_THEMES = {
     sunColor: '#ffd23f',
     layers: [
       { k: 'hills', speed: 0.08, spacing: 420, h: 90, seed: 3, c: ['#3c1130', '#260a20'] },
-      { k: 'houses', speed: 0.16, spacing: 300, h: 92, seed: 4, hv: 54, w: 130, c: ['#201225', '#352035', '#e6aa69', '#765067'] }
+      { k: 'houses', speed: 0.13, spacing: 700, h: 62, seed: 4, hv: 32, w: 96, c: ['#201225', '#352035', '#e6aa69', '#765067'] }
     ]
   },
   cyber: {
