@@ -20,19 +20,11 @@ const STAGE_MECHANICS = [
   "seal",
 ];
 function stageTuning() {
-  const base = state.settings.difficulty === "easy"
+  return state.settings.difficulty === "easy"
     ? { warning: 1.45, speed: 0.8, window: 1.3, cap: 5, wave: 1 }
     : state.settings.difficulty === "hardcore"
       ? { warning: 1, speed: 1.08, window: 0.9, cap: 8, wave: 3 }
       : { warning: 1.2, speed: 1, window: 1.1, cap: 7, wave: 2 };
-  const chapter = Math.max(0, Math.min(5, (state.levelIndex || 0) - 14));
-  const ramp = chapter / 5;
-  return {
-    ...base,
-    warning: base.warning * (1 - ramp * 0.1),
-    speed: base.speed * (1 + ramp * 0.12),
-    window: base.window * (1 - ramp * 0.12),
-  };
 }
 function installStagecraft(worlds) {
   const G = GROUND_Y;
